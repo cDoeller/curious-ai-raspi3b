@@ -18,8 +18,10 @@ CAMERA_IMG_SEQU_STEP_DEF = 1 # skipped images in sequence at 30 FPS
 # analyzer
 # numerical analysis
 HISTOGRAM_OVERALL_BINS_DEF = 32 # amount of histogram bins in overall analysis
-EDGES_T_LOWER_DEF = 50
-EDGES_T_UPPER_DEF = 150
+EDGES_T_LOWER_DEF = 50 # overall edge detection lower end
+EDGES_T_UPPER_DEF = 150 # overall edge detection upper end
+THRESH_CLIPPED_DEF = 5 # brightness value low/high seen as clipped
+THRESH_AREA_CLIPPED_DEF = 500 # area of pixels marked as clipped
 HISTOGRAM_FIELDS_BINS_DEF = 8 # amount of histogram bins in spatial analysos
 FIELDS_ROWS_DEF = 4 # rows of spatial analysis
 FIELDS_COLS_DEF = 4 # cols of spatial analysis

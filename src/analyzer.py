@@ -4,7 +4,11 @@ import math
 
 from filesystem import save_image_in_archive
 from config import (HISTOGRAM_OVERALL_BINS_DEF, 
-                    HISTOGRAM_FIELDS_BINS_DEF, 
+                    HISTOGRAM_FIELDS_BINS_DEF,
+                    EDGES_T_LOWER_DEF,
+                    EDGES_T_UPPER_DEF,
+                    THRESH_CLIPPED_DEF,
+                    THRESH_AREA_CLIPPED_DEF,
                     FIELDS_ROWS_DEF, 
                     FIELDS_COLS_DEF, 
                     ROUND_DECIMALS, 
@@ -111,7 +115,7 @@ def analyze_edge_density(img, save_edges_in_archive=False):
     # T_lower: Lower threshold value in Hysteresis Thresholding.
     # T_upper: Upper threshold value in Hysteresis Thresholding.
     # Returns an image with detected edges where edges are marked in white (255) and non-edges in black (0
-    edges = cv2.Canny(gray, 50, 150)
+    edges = cv2.Canny(gray, EDGES_T_LOWER_DEF, EDGES_T_UPPER_DEF)
     
     if (save_edges_in_archive):
         save_image_in_archive(edges, "_edges")
@@ -148,6 +152,57 @@ def analyze_brightness_histogram(img, bins):
     histogram = histogram / histogram.sum()
 
     return round_histogram(histogram.flatten())
+
+def get_clipped_bounding_boxes(img, save=False, threshold=THRESH_CLIPPED_DEF, min_area=THRESH_AREA_CLIPPED_DEF):
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+    # 1. Maske für schwarze (unterbelichtete) Bereiche: Werte <= threshold
+    _, black_mask = cv2.threshold(gray, threshold, 255, cv2.THRESH_BINARY_INV)
+
+    # 2. Maske für weiße (überbelichtete) Bereiche: Werte >= (255 - threshold)
+    _, white_mask = cv2.threshold(gray, 255 - threshold, 255, cv2.THRESH_BINARY)
+
+    def extract_components(mask):
+        # Findet zusammenhängende Komponenten inkl. Bounding Box und exakter Pixelanzahl
+        num_labels, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+        results = []
+        
+        # Index 0 ist immer der Hintergrund (schwarze Pixel in der Maske), daher Start bei 1
+        for i in range(1, num_labels):
+            pixel_count = int(stats[i, cv2.CC_STAT_AREA])
+            if pixel_count >= min_area:
+                x = int(stats[i, cv2.CC_STAT_LEFT])
+                y = int(stats[i, cv2.CC_STAT_TOP])
+                w = int(stats[i, cv2.CC_STAT_WIDTH])
+                h = int(stats[i, cv2.CC_STAT_HEIGHT])
+                
+                results.append({
+                    "bounding_box": (x, y, w, h),
+                    "clipped_pixels": pixel_count
+                })
+        return results
+
+    boxes = {
+        "black": extract_components(black_mask),
+        "white": extract_components(white_mask)
+    }
+
+    if save:
+        output_image = gray.copy()
+
+        # Schwarze Bereiche -> schwarz
+        for item in boxes["black"]:
+            x, y, w, h = item["bounding_box"]
+            cv2.rectangle(output_image, (x, y), (x + w, y + h), (0, 0, 0), 1)
+
+        # Weiße Bereiche -> weiss
+        for item in boxes["white"]:
+            x, y, w, h = item["bounding_box"]
+            cv2.rectangle(output_image, (x, y), (x + w, y + h), (255, 255, 255), 1)
+
+        save_image_in_archive(output_image, "_clipped")
+
+    return boxes
 
 def analyze_single_image(img, histogram_bins=HISTOGRAM_OVERALL_BINS_DEF, save_interim=True):
     # Collect all single-image analysis results.
@@ -514,8 +569,10 @@ if __name__ == "__main__":
     if img is None:
         raise FileNotFoundError(image_path)
     
-    edge_pixels_amt = analyze_edge_density(img, True)
-    print (edge_pixels_amt)
+    clipped_bboxes = get_clipped_bounding_boxes(img, True)
+    print (clipped_bboxes)
+
+    # save_image_in_archive(boxes_img, "_clipped")
 
     if (test_all):
 
