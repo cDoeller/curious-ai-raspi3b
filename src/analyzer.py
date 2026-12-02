@@ -17,8 +17,18 @@ from config import (HISTOGRAM_OVERALL_BINS_DEF,
 import camera
 
 # TODO 
-# Changes (compare to previous observation image)
-# edge density
+# previous analysis
+# - Changes bounding boxes (compare to previous observation image)
+
+# overall analysis 
+# - bounding boxes für clipped-bereiche
+
+# n_fields: statt histogrammen lieber Beta-Werte
+# - Feineres Raster mit nur Mittelwerten (RGB / Brightness)
+# - historgramm spikes mit spike amplitude und position_x im histogramm
+# - Schwerpunkt hellster und dunkelster Pixel pro Zelle als koordinaten
+# - Anteile sehr dunkler und sehr heller Pixel in Prozent pro Zelle
+# - ?? Kanten pro Zelle. Sobel-Energie und dominante Richtung
 
 # vor dem senden histogramme aus fields entfernen
 # for field in obs["analysis"]["spatial_analysis"]["fields"]:
@@ -35,6 +45,8 @@ import camera
 # Für die Spatial Analysis würde ich die Zuordnung der 16 Felder zu den Rasterpositionen explizit dokumentieren (beispielsweise zeilenweise von links oben nach rechts unten).
 # Objekte: Modell, Schwellenwerte
 # Achsen, Zellreihenfolge, Rundung
+# Bounding-Box-Format: [x, y, w, h] 
+# koordinaten beziehen sich auf die ausgangsgröße / Resolution
 
 # ==========================================
 # HELPER FUNCTIONS
@@ -91,11 +103,19 @@ def analyze_entropy(img):
 
     return float(entropy)
 
-def analyze_edge_density(img):
+def analyze_edge_density(img, save_edges_in_archive=False):
     # Blur first so sensor noise is not counted as edges.
     gray = cv2.GaussianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+    
     # Canny marks edge pixels white; thresholds 50/150 are common starting values.
+    # T_lower: Lower threshold value in Hysteresis Thresholding.
+    # T_upper: Upper threshold value in Hysteresis Thresholding.
+    # Returns an image with detected edges where edges are marked in white (255) and non-edges in black (0
     edges = cv2.Canny(gray, 50, 150)
+    
+    if (save_edges_in_archive):
+        save_image_in_archive(edges, "_edges")
+
     # Share of edge pixels (0 = flat image, higher = more detail).
     return float(np.count_nonzero(edges) / edges.size)
 
@@ -129,13 +149,14 @@ def analyze_brightness_histogram(img, bins):
 
     return round_histogram(histogram.flatten())
 
-def analyze_single_image(img, histogram_bins=HISTOGRAM_OVERALL_BINS_DEF):
+def analyze_single_image(img, histogram_bins=HISTOGRAM_OVERALL_BINS_DEF, save_interim=True):
     # Collect all single-image analysis results.
     analysis = {
         "saturation_normalized": round(analyze_saturation(img), ROUND_DECIMALS),
         "entropy_shannon_bits": round(analyze_entropy(img), ROUND_DECIMALS),
         f"color_histogram_{histogram_bins}_bins_probabilities": analyze_color_histogram(img, histogram_bins),
-        f"brightness_histogram_{histogram_bins}_bins_probabilities": analyze_brightness_histogram(img, histogram_bins)
+        f"brightness_histogram_{histogram_bins}_bins_probabilities": analyze_brightness_histogram(img, histogram_bins),
+        "edge_pixels_normalized": analyze_edge_density(img, save_interim)
     }
 
     return analysis
@@ -484,42 +505,56 @@ def analyze_movement (frame_sequence, save_masks=False, save_regions=False):
 
 if __name__ == "__main__":
 
-    # ==============================
-    # CAMERA INITIALIZATION
-    # ==============================
+    test_all = False
 
-    print("[CAMERA] Initializing camera...")
-    camera_device = camera.initialize_camera()
+    image_path = "media/2026-11-28/2026-11-28-13-37-38.jpg"
 
-    try:
+    img = cv2.imread(image_path)
+    
+    if img is None:
+        raise FileNotFoundError(image_path)
+    
+    edge_pixels_amt = analyze_edge_density(img, True)
+    print (edge_pixels_amt)
 
-        # ==============================
-        # CAMERA CALIBRATION
-        # ==============================
-
-        print("[CAMERA] Starting calibration...")
-        calibration = camera.calibrate_gain(camera_device)
-
-        print("[CAMERA] Calibration values:", calibration)
+    if (test_all):
 
         # ==============================
-        # CAPTURE IMAGE SEQUENCE
+        # CAMERA INITIALIZATION
         # ==============================
 
-        print("[CAMERA] Capturing image sequence...")
+        print("[CAMERA] Initializing camera...")
+        camera_device = camera.initialize_camera()
 
-        frame_sequence, step = camera.capture_n_images(camera_device)
+        try:
 
-        print(f"[CAMERA] Captured {len(frame_sequence)} images.")
-        print(f"[CAMERA] Step: {step}")
+            # ==============================
+            # CAMERA CALIBRATION
+            # ==============================
 
-    finally:
-        # Always release the camera after capture.
-        camera_device.release()
-        print("[CAMERA] Camera released.")
+            print("[CAMERA] Starting calibration...")
+            calibration = camera.calibrate_gain(camera_device)
 
-    # ==============================
-    # MOVEMENT ANALYSIS TEST
-    # ==============================
+            print("[CAMERA] Calibration values:", calibration)
 
-    movement_data = analyze_movement (frame_sequence, True, True)
+            # ==============================
+            # CAPTURE IMAGE SEQUENCE
+            # ==============================
+
+            print("[CAMERA] Capturing image sequence...")
+
+            frame_sequence, step = camera.capture_n_images(camera_device)
+
+            print(f"[CAMERA] Captured {len(frame_sequence)} images.")
+            print(f"[CAMERA] Step: {step}")
+
+        finally:
+            # Always release the camera after capture.
+            camera_device.release()
+            print("[CAMERA] Camera released.")
+
+        # ==============================
+        # MOVEMENT ANALYSIS TEST
+        # ==============================
+
+        movement_data = analyze_movement (frame_sequence, True, True)
