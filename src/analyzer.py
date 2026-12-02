@@ -211,7 +211,8 @@ def analyze_single_image(img, histogram_bins=HISTOGRAM_OVERALL_BINS_DEF, save_in
         "entropy_shannon_bits": round(analyze_entropy(img), ROUND_DECIMALS),
         f"color_histogram_{histogram_bins}_bins_probabilities": analyze_color_histogram(img, histogram_bins),
         f"brightness_histogram_{histogram_bins}_bins_probabilities": analyze_brightness_histogram(img, histogram_bins),
-        "edge_pixels_normalized": analyze_edge_density(img, save_interim)
+        "edge_pixels_normalized": analyze_edge_density(img, save_interim),
+        f"clipped_thresh_{THRESH_CLIPPED_DEF}_min_area_{THRESH_AREA_CLIPPED_DEF}": get_clipped_bounding_boxes(img, save_interim)
     }
 
     return analysis
