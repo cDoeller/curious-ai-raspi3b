@@ -24,10 +24,7 @@ import camera
 # previous analysis
 # - Changes bounding boxes (compare to previous observation image)
 
-# overall analysis 
-# - bounding boxes für clipped-bereiche
-
-# n_fields: statt histogrammen lieber Beta-Werte
+# n_fields: statt ausufernde histogrammen lieber mehr Beta-Werte
 # - Feineres Raster mit nur Mittelwerten (RGB / Brightness)
 # - historgramm spikes mit spike amplitude und position_x im histogramm
 # - Schwerpunkt hellster und dunkelster Pixel pro Zelle als koordinaten
