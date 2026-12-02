@@ -22,9 +22,14 @@ EDGES_T_LOWER_DEF = 50 # overall edge detection lower end
 EDGES_T_UPPER_DEF = 150 # overall edge detection upper end
 THRESH_CLIPPED_DEF = 5 # brightness value low/high seen as clipped
 THRESH_AREA_CLIPPED_DEF = 500 # area of pixels marked as clipped
-HISTOGRAM_FIELDS_BINS_DEF = 8 # amount of histogram bins in spatial analysos
+# n_fields
+HISTOGRAM_FIELDS_BINS_DEF = 16 # amount of histogram bins in spatial analysos
 FIELDS_ROWS_DEF = 4 # rows of spatial analysis
 FIELDS_COLS_DEF = 4 # cols of spatial analysis
+THRESH_AREA_CLIPPED_FIELDS_DEF = 50 # min area that is recognized as clipped per field
+PEAK_MIN_SHARE_DEF = 0.05 # min amount of pixels of histogram peak in cell
+FIELDS_EDGE_MIN_STRENGTH_DEF = 6.0  # Graustufen Änderung pro Pixel x Gewicht (1-100)
+FIELDS_EDGE_DIRECTION_RATIO_DEF = 1.5 # Verhältnis: detection senkrecht oder vertikal?
 # motion analysis
 MOVEMENT_MASK_THRESH_DEF = 25 # delta thresh between pixels in frame differencing
 MOTION_MASK_MIN_AREA_DEF = 500 # the minimum area of motion area that will be seen as movement

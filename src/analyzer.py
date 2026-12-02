@@ -11,6 +11,10 @@ from config import (HISTOGRAM_OVERALL_BINS_DEF,
                     THRESH_AREA_CLIPPED_DEF,
                     FIELDS_ROWS_DEF, 
                     FIELDS_COLS_DEF, 
+                    FIELDS_EDGE_MIN_STRENGTH_DEF,
+                    FIELDS_EDGE_DIRECTION_RATIO_DEF,
+                    PEAK_MIN_SHARE_DEF,
+                    THRESH_AREA_CLIPPED_FIELDS_DEF,
                     ROUND_DECIMALS, 
                     MOVEMENT_MASK_THRESH_DEF, 
                     MOTION_MASK_MIN_AREA_DEF, 
@@ -48,6 +52,7 @@ import camera
 # Achsen, Zellreihenfolge, Rundung
 # Bounding-Box-Format: [x, y, w, h] 
 # koordinaten beziehen sich auf die ausgangsgröße / Resolution
+# Sobel Edge Analysis in n_fields
 
 # ==========================================
 # HELPER FUNCTIONS
@@ -215,13 +220,145 @@ def analyze_single_image(img, histogram_bins=HISTOGRAM_OVERALL_BINS_DEF, save_in
     return analysis
 
 # ==========================================
-# 4 x 4 SPATIAL METRICS ANALYSIS
+# N_FIELDS SPATIAL METRICS ANALYSIS
 # ==========================================
+
+def get_mean_brightness(gray_field_img):
+    # Average gray value of the cell (0-255).
+    return round(float(gray_field_img.mean()), ROUND_DECIMALS)
+
+def get_contrast(gray_field_img):
+    # Standard deviation of gray values (0-255 scale), low = flat area.
+    return round(float(gray_field_img.std()), ROUND_DECIMALS)
+
+def get_average_rgb(field_img):
+    # cv2.mean gives the average per channel in BGR order (4th value unused).
+    b_mean, g_mean, r_mean, _ = cv2.mean(field_img)
+    return [int(round(r_mean)), int(round(g_mean)), int(round(b_mean))]
+
+def describe_pixel_mask(mask, x_offset, y_offset, min_area):
+    # mask = True for every pixel that belongs to the group (dark or bright).
+    # px_amount = how many pixels of the cell are in the group, all blobs together.
+    px_amount = int(np.count_nonzero(mask))
+
+    biggest_area = 0
+    center = None
+
+    # Nothing in the mask: skip the blob search.
+    if px_amount > 0:
+        # Find connected white pixel spaces (blobs), same idea as findContours.
+        # stats[i, CC_STAT_AREA] = pixels of blob i, centroids[i] = its center (x, y).
+        count, _, stats, centroids = cv2.connectedComponentsWithStats(
+            mask.astype(np.uint8),
+            connectivity=8
+        )
+
+        # Label 0 is the black background, so look at labels 1 and up.
+        # argmax gives the position of the biggest area (+1 because we skipped label 0).
+        if count > 1:
+            biggest = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+            biggest_area = int(stats[biggest, cv2.CC_STAT_AREA])
+
+            # Center only if the blob is big enough, otherwise it is just noise.
+            # The center is relative to the cell, so add the cell offset for whole-image pixels.
+            if biggest_area >= min_area:
+                center_x, center_y = centroids[biggest]
+                center = [
+                    int(round(center_x + x_offset)),
+                    int(round(center_y + y_offset))
+                ]
+
+    return {
+        "clipped_px_amount": px_amount,
+        "clipped_biggest_blob_px": biggest_area,
+        "clipped_biggest_blob_center_px": center
+    }
+
+def analyze_dark_pixels(gray_img, x_offset, y_offset, thresh=THRESH_CLIPPED_DEF, min_area=THRESH_AREA_CLIPPED_FIELDS_DEF):
+    # Pixels darker than the threshold.
+    return describe_pixel_mask(gray_img < thresh, x_offset, y_offset, min_area)
+
+def analyze_bright_pixels(gray_img, x_offset, y_offset, thresh=255 - THRESH_CLIPPED_DEF, min_area=THRESH_AREA_CLIPPED_FIELDS_DEF):
+    # Pixels at or above the threshold (same idea as your clipped analysis).
+    return describe_pixel_mask(gray_img >= thresh, x_offset, y_offset, min_area)
+
+def find_histogram_peaks(gray_img, bins=HISTOGRAM_FIELDS_BINS_DEF, min_share=PEAK_MIN_SHARE_DEF, max_peaks=2):
+    # Normalized brightness histogram of this cell (values add up to 1).
+    hist = cv2.calcHist([gray_img], [0], None, [bins], [0, 256]).flatten()
+    hist = hist / hist.sum()
+
+    peaks = []
+
+    for i in range(bins):
+        # Neighbours of this bin (0 outside the histogram).
+        left = hist[i - 1] if i > 0 else 0
+        right = hist[i + 1] if i < bins - 1 else 0
+
+        # A peak is bigger than its left and not smaller than its right neighbour,
+        # and holds enough of the cell's pixels to matter.
+        if hist[i] >= min_share and hist[i] > left and hist[i] >= right:
+            # Position = middle of the bin, converted back to a 0-255 gray value.
+            position = int(round((i + 0.5) * 256 / bins))
+            peaks.append({
+                "brightness_0_255": position,
+                "share": round(float(hist[i]), ROUND_DECIMALS)
+            })
+
+    # Sortieren. peaks.sort(key=lambda p: p["share"], reverse=True) heißt:
+    # Sortiere die Liste nach dem Wert share jeder Spitze, die größte 
+    # zuerst. lambda p: ... ist nur eine kleine namenlose Funktion, 
+    # die für jede Spitze p den Sortierwert liefert. Dann bleiben die 
+    # ersten max_peaks übrig.
+    peaks.sort(key=lambda p: p["share"], reverse=True)
+    return peaks[:max_peaks]
+
+
+# Sobel: Wie schnell ändert sich die Helligkeit? 
+# Sobel legt ein 3x3-Raster über jeden Pixel und vergleicht die Seiten. 
+# Für die x-Richtung heißt das ungefähr: rechte Spalte minus linke Spalte 
+# (die mittlere Zeile zählt doppelt).
+# grad_y macht dasselbe von oben nach unten. Der Typ CV_32F 
+# (Kommazahlen mit Vorzeichen) ist nötig, weil ein normales Bild (uint8) 
+# keine negativen Werte speichern kann.
+def analyze_cell_edges(gray_img, min_strength=FIELDS_EDGE_MIN_STRENGTH_DEF, direction_ratio=FIELDS_EDGE_DIRECTION_RATIO_DEF):
+    # Blur first, otherwise sensor noise counts as edges.
+    blurred = cv2.GaussianBlur(gray_img, (5, 5), 0)
+
+    # Sobel measures how fast brightness changes: x = left-right, y = up-down.
+    # Strong x change means vertical lines, strong y change means horizontal lines.
+    grad_x = cv2.Sobel(blurred, cv2.CV_32F, 1, 0, ksize=3)
+    grad_y = cv2.Sobel(blurred, cv2.CV_32F, 0, 1, ksize=3)
+
+    strength_x = float(np.abs(grad_x).mean())
+    strength_y = float(np.abs(grad_y).mean())
+    strength = (strength_x + strength_y) / 2
+
+    # Decide the dominant direction without angle math.
+    if strength < min_strength:
+        direction = "none"
+    elif strength_x > direction_ratio * strength_y:
+        direction = "vertical_edges"
+    elif strength_y > direction_ratio * strength_x:
+        direction = "horizontal_edges"
+    else:
+        direction = "mixed"
+
+    return {
+        "strength_sobel": round(strength, ROUND_DECIMALS),
+        "direction": direction
+    }
+
 def analyze_n_fields(
     img,
-    bins=HISTOGRAM_FIELDS_BINS_DEF,
     num_fields_rows=FIELDS_ROWS_DEF,
-    num_fields_cols=FIELDS_COLS_DEF
+    num_fields_cols=FIELDS_COLS_DEF,
+    dark_thresh=THRESH_CLIPPED_DEF,
+    bright_thresh=255-THRESH_CLIPPED_DEF,
+    min_area=THRESH_AREA_CLIPPED_FIELDS_DEF,
+    peak_bins=HISTOGRAM_FIELDS_BINS_DEF,
+    peak_min_share=PEAK_MIN_SHARE_DEF,
+    edge_min_strength=FIELDS_EDGE_MIN_STRENGTH_DEF,
+    edge_direction_ratio=FIELDS_EDGE_DIRECTION_RATIO_DEF
 ):
     if num_fields_rows < 1 or num_fields_cols < 1:
         raise ValueError("Number of field rows and columns must be at least 1.")
@@ -243,39 +380,101 @@ def analyze_n_fields(
 
             # make image of cell boundaries
             field_img = img[y_start:y_end, x_start:x_end]
+            gray_field_img = cv2.cvtColor(field_img, cv2.COLOR_BGR2GRAY)
 
-            gray_img = cv2.cvtColor(field_img, cv2.COLOR_BGR2GRAY)
-
-            # mean = avg brightness 0-255
-            # std = how much birghtness varies (low = more flat)
-            mean_brightness = float(gray_img.mean())
-            contrast = float(gray_img.std())
-
-            b_mean, g_mean, r_mean, _ = cv2.mean(field_img)
-
-            # get histogram data of each cell
-            brightness = analyze_brightness_histogram(field_img, bins)
-            color = analyze_color_histogram(field_img, bins)
-
-            # Store the histogram arrays after one another with decoding info
+            # Every analysis has its own function and its own key.
             fields.append({
                 "row": row,
                 "col": col,
-                "brightness_histogram": brightness,
-                "red_histogram": color["red"],
-                "green_histogram": color["green"],
-                "blue_histogram": color["blue"],
-                "mean_brightness_gray_0_255": round (mean_brightness, ROUND_DECIMALS),
-                "average_rgb_0_255": [int(round(r_mean)), int(round(g_mean)), int(round(b_mean))],
-                "contrast_std_gray_0_255": round (contrast, ROUND_DECIMALS)
+                "mean_brightness_gray_0_255": get_mean_brightness(gray_field_img),
+                "average_rgb_0_255": get_average_rgb(field_img),
+                "contrast_std_gray_0_255": get_contrast(gray_field_img),
+                "dark_pixels": analyze_dark_pixels(gray_field_img, x_start, y_start, dark_thresh, min_area),
+                "bright_pixels": analyze_bright_pixels(gray_field_img, x_start, y_start, bright_thresh, min_area),
+                "brightness_peaks": find_histogram_peaks(gray_field_img, peak_bins, peak_min_share),
+                "edges": analyze_cell_edges(gray_field_img, edge_min_strength, edge_direction_ratio),
             })
 
-    return {
+    # The complete result as one dict, thresholds included so the agent can read them.
+    n_fields_analysis = {
         "grid": [num_fields_rows, num_fields_cols],
         "cell_order": "row by row, from top-left to bottom-right",
-        "bins": bins,
-        "fields": fields
+        "cell_size_px": [width // num_fields_cols, height // num_fields_rows],
+        "thresholds": {
+            "histogram_peak_bins": peak_bins,
+            "dark_pixels_below": dark_thresh,
+            "bright_pixels_from": bright_thresh,
+            "min_blob_area_px_for_center": min_area,
+            "peak_min_share": peak_min_share,
+            "edge_min_strength": edge_min_strength,
+            "edge_direction_ratio": edge_direction_ratio
+        },
+        "fields_analysis_data": fields
     }
+
+    return n_fields_analysis
+     
+
+
+# def analyze_n_fields(
+#     img,
+#     bins=HISTOGRAM_FIELDS_BINS_DEF,
+#     num_fields_rows=FIELDS_ROWS_DEF,
+#     num_fields_cols=FIELDS_COLS_DEF
+# ):
+#     if num_fields_rows < 1 or num_fields_cols < 1:
+#         raise ValueError("Number of field rows and columns must be at least 1.")
+
+#     # only info for size, not channel
+#     height, width = img.shape[:2]
+
+#     fields = []
+
+#     for row in range(num_fields_rows):
+#         for col in range(num_fields_cols):
+
+#             # get the boundaries of each cell in px
+#             y_start = row * height // num_fields_rows
+#             y_end = (row + 1) * height // num_fields_rows
+
+#             x_start = col * width // num_fields_cols
+#             x_end = (col + 1) * width // num_fields_cols
+
+#             # make image of cell boundaries
+#             field_img = img[y_start:y_end, x_start:x_end]
+
+#             gray_img = cv2.cvtColor(field_img, cv2.COLOR_BGR2GRAY)
+
+#             # mean = avg brightness 0-255
+#             # std = how much birghtness varies (low = more flat)
+#             mean_brightness = float(gray_img.mean())
+#             contrast = float(gray_img.std())
+
+#             b_mean, g_mean, r_mean, _ = cv2.mean(field_img)
+
+#             # get histogram data of each cell
+#             brightness = analyze_brightness_histogram(field_img, bins)
+#             color = analyze_color_histogram(field_img, bins)
+
+#             # Store the histogram arrays after one another with decoding info
+#             fields.append({
+#                 "row": row,
+#                 "col": col,
+#                 "brightness_histogram": brightness,
+#                 "red_histogram": color["red"],
+#                 "green_histogram": color["green"],
+#                 "blue_histogram": color["blue"],
+#                 "mean_brightness_gray_0_255": round (mean_brightness, ROUND_DECIMALS),
+#                 "average_rgb_0_255": [int(round(r_mean)), int(round(g_mean)), int(round(b_mean))],
+#                 "contrast_std_gray_0_255": round (contrast, ROUND_DECIMALS)
+#             })
+
+#     return {
+#         "grid": [num_fields_rows, num_fields_cols],
+#         "cell_order": "row by row, from top-left to bottom-right",
+#         "bins": bins,
+#         "fields": fields
+#     }
 
 # ==========================================
 # MOVEMENT ANALYSIS
@@ -567,10 +766,9 @@ if __name__ == "__main__":
     if img is None:
         raise FileNotFoundError(image_path)
     
-    clipped_bboxes = get_clipped_bounding_boxes(img, True)
-    print (clipped_bboxes)
+    fields_analysis = analyze_n_fields(img)
+    print (fields_analysis)
 
-    # save_image_in_archive(boxes_img, "_clipped")
 
     if (test_all):
 
