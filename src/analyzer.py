@@ -28,19 +28,6 @@ import camera
 # previous analysis
 # - Changes bounding boxes (compare to previous observation image)
 
-# n_fields: statt ausufernde histogrammen lieber mehr Beta-Werte
-# - Feineres Raster mit nur Mittelwerten (RGB / Brightness)
-# - historgramm spikes mit spike amplitude und position_x im histogramm
-# - Schwerpunkt hellster und dunkelster Pixel pro Zelle als koordinaten
-# - Anteile sehr dunkler und sehr heller Pixel in Prozent pro Zelle
-# - ?? Kanten pro Zelle. Sobel-Energie und dominante Richtung
-
-# vor dem senden histogramme aus fields entfernen
-# for field in obs["analysis"]["spatial_analysis"]["fields"]:
-#     for key in ("brightness_histogram", "red_histogram", "green_histogram", "blue_histogram"):
-#         field.pop(key, None)
-# obs["analysis"]["spatial_analysis"].pop("bins", None)
-
 # TOTELL
 # tell agent rounding params and params of data, and step value!
 # tell agent coordinate system logic
@@ -213,7 +200,7 @@ def analyze_single_image(img, histogram_bins=HISTOGRAM_OVERALL_BINS_DEF, save_in
         "entropy_shannon_bits": round(analyze_entropy(img), ROUND_DECIMALS),
         f"color_histogram_{histogram_bins}_bins_probabilities": analyze_color_histogram(img, histogram_bins),
         f"brightness_histogram_{histogram_bins}_bins_probabilities": analyze_brightness_histogram(img, histogram_bins),
-        "edge_pixels_normalized": analyze_edge_density(img, save_interim),
+        "edge_pixels_normalized": round(analyze_edge_density(img, save_interim), ROUND_DECIMALS),
         f"clipped_thresh_{THRESH_CLIPPED_DEF}_min_area_{THRESH_AREA_CLIPPED_DEF}": get_clipped_bounding_boxes(img, save_interim)
     }
 
@@ -389,9 +376,9 @@ def analyze_n_fields(
                 "mean_brightness_gray_0_255": get_mean_brightness(gray_field_img),
                 "average_rgb_0_255": get_average_rgb(field_img),
                 "contrast_std_gray_0_255": get_contrast(gray_field_img),
-                "dark_pixels": analyze_dark_pixels(gray_field_img, x_start, y_start, dark_thresh, min_area),
-                "bright_pixels": analyze_bright_pixels(gray_field_img, x_start, y_start, bright_thresh, min_area),
-                "brightness_peaks": find_histogram_peaks(gray_field_img, peak_bins, peak_min_share),
+                "dark_pixels_clipped": analyze_dark_pixels(gray_field_img, x_start, y_start, dark_thresh, min_area),
+                "bright_pixels_clipped": analyze_bright_pixels(gray_field_img, x_start, y_start, bright_thresh, min_area),
+                "histogram_peaks": find_histogram_peaks(gray_field_img, peak_bins, peak_min_share),
                 "edges": analyze_cell_edges(gray_field_img, edge_min_strength, edge_direction_ratio),
             })
 
@@ -490,7 +477,7 @@ def create_motion_masks(
 
     # Check if enough images are available for frame differencing.
     if img_sequence is None or len(img_sequence) < 2:
-        print("[ANALYZER] [ERR] At least 2 images are required.")
+        print("[ANALYZER] [MOTION ERR] At least 2 images are required.")
         return []
 
     motion_masks = []
@@ -502,13 +489,13 @@ def create_motion_masks(
 
         # Skip failed camera captures.
         if img_a is None or img_b is None:
-            print(f"[ANALYZER] [WARN] Skipping image pair {i}-{i+1}: missing image.")
+            print(f"[ANALYZER] [MOTION WARN] Skipping image pair {i}-{i+1}: missing image.")
             motion_masks.append(None) # keep the position, so mask index == pair index
             continue
 
         # Check if both images have the same dimensions.
         if img_a.shape != img_b.shape:
-            print(f"[ANALYZER] [WARN] Skipping image pair {i}-{i+1}: different dimensions.")
+            print(f"[ANALYZER] [MOTION WARN] Skipping image pair {i}-{i+1}: different dimensions.")
             motion_masks.append(None)
             continue
 
@@ -534,7 +521,7 @@ def create_motion_masks(
 
         motion_masks.append(motion_mask)
 
-        print(f"[ANALYZER] Motion mask created for pair {i}-{i+1}.")
+        # print(f"[ANALYZER] Motion mask created for pair {i}-{i+1}.")
 
     return motion_masks
 
@@ -599,10 +586,10 @@ def find_motion_regions(
 
         all_regions.append(regions)
 
-        print(
-            f"[ANALYZER] Image pair {i}: "
-            f"{len(regions)} motion regions detected."
-        )
+        # print(
+        #     f"[ANALYZER] Image pair {i}: "
+        #     f"{len(regions)} motion regions detected."
+        # )
 
     return all_regions
 
@@ -649,7 +636,7 @@ def calculate_region_vectors(img_sequence, motion_masks, motion_regions):
             # Very small boxes are too small for the flow algorithm
             # also helps agains noise!
             if width < 32 and height < 32:
-                print(f"[ANALYZER] [WARN] Pair {i}: box {region['bbox']} too small for flow.")
+                print(f"[ANALYZER] [VECTORS WARN] Pair {i}: box {region['bbox']} too small for flow.")
                 continue
 
             # flow[row, col, 0] = dx of this pixel, flow[row, col, 1] = dy.
@@ -709,20 +696,20 @@ def calculate_region_vectors(img_sequence, motion_masks, motion_regions):
             })
 
         all_vectors.append(pair_vectors)
-        print(f"[ANALYZER] Image pair {i}: {len(pair_vectors)} vectors calculated.")
+        # print(f"[ANALYZER] Image pair {i}: {len(pair_vectors)} vectors calculated.")
 
     return all_vectors
 
 
 def analyze_movement (frame_sequence, save_masks=False, save_regions=False):
-    print ("[ANALYZER] creating motion masks..")
+    # print ("[ANALYZER] creating motion masks..")
     motion_masks = create_motion_masks(frame_sequence)
 
-    print ("[ANALYZER] calculating motion regions..")
+    # print ("[ANALYZER] calculating motion regions..")
     motion_regions = find_motion_regions(motion_masks)
     # print ("[ANALYZER] motion regions: ", motion_regions)
 
-    print ("[ANALYZER] calculating motion vectors..")
+    # print ("[ANALYZER] calculating motion vectors..")
     motion_analysis = calculate_region_vectors(frame_sequence, motion_masks, motion_regions)
     # print ("[ANALYZER] motion analysis: ", motion_analysis)
 
@@ -731,7 +718,7 @@ def analyze_movement (frame_sequence, save_masks=False, save_regions=False):
 
     if save_masks:
         for i, mask in enumerate(motion_masks):
-            print (f"[ANALYZER] saving motion mask {i} in archive.")
+            print (f"\n[ANALYZER] saving motion mask {i} in archive.")
             save_image_in_archive(mask ,f"mask_{i}")
 
     if save_regions:
@@ -750,7 +737,7 @@ def analyze_movement (frame_sequence, save_masks=False, save_regions=False):
                     1
                 )
 
-            print (f"[ANALYZER] saving motion regions {i} in archive.")
+            print (f"\n[ANALYZER] saving motion regions {i} in archive.")
             save_image_in_archive (img, f"_motion_regions_{i}")
 
     return motion_analysis

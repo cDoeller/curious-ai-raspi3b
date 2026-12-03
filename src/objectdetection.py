@@ -119,7 +119,7 @@ def build_anchors(feature_maps, scales):
     anchors = np.array(anchors, dtype=np.float32)
 
     # compare with box predictions (1917, must be equal)
-    print("[OBJECT DETECTION] Anchors: ", len(anchors))
+    # print("[OBJECT DETECTION] Anchors: ", len(anchors))
 
     return anchors
 
@@ -178,7 +178,7 @@ def reorder_outputs(outputs):
     class_predictions = np.concatenate(all_scores)
 
     # compare with anchor length (1917, must be equal)
-    print("[OBJECT DETECTION] Predictions: ", len(box_predictions))
+    # print("[OBJECT DETECTION] Predictions: ", len(box_predictions))
 
     return (box_predictions, class_predictions)
 

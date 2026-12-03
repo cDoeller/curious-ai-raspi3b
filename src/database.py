@@ -126,7 +126,7 @@ def save_observation(
     # Retrieve the complete saved observation.
     observation = get_observation(observation_id)
     
-    print ("saved observation: ", observation)
+    print ("\nsaved observation: ", observation)
 
     return observation
 

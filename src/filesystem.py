@@ -23,7 +23,7 @@ def save_image_in_archive(frame, filename_add_on=""):
     success = cv2.imwrite(filename, frame)
 
     if (success):
-        print ("[FILE SYSTEM] image saved in archive.")
+        print (f"[FILE SYSTEM] image {filename} saved in archive.")
         return filename
     else:
         print ("[FILE SYSTEM] [ERR] error saving image.")

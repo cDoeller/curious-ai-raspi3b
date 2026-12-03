@@ -63,7 +63,7 @@ if __name__ == "__main__":
     # ==============================
 
     # SAVE OBSERVATION IN DB
-    print ("\n[DATABASE] saving observation in DB..")
+    print ("\n[MAIN] [DATABASE] saving observation in DB..")
 
     last_observation = save_observation(
     image_path=image_path,
