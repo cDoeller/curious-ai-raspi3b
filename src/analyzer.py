@@ -307,7 +307,10 @@ def find_histogram_peaks(gray_img, bins=HISTOGRAM_FIELDS_BINS_DEF, min_share=PEA
 # grad_y macht dasselbe von oben nach unten. Der Typ CV_32F 
 # (Kommazahlen mit Vorzeichen) ist nötig, weil ein normales Bild (uint8) 
 # keine negativen Werte speichern kann.
-def analyze_cell_edges(gray_img, min_strength=FIELDS_EDGE_MIN_STRENGTH_DEF, direction_ratio=FIELDS_EDGE_DIRECTION_RATIO_DEF):
+def analyze_cell_edges(gray_img, 
+                       #min_strength=FIELDS_EDGE_MIN_STRENGTH_DEF, 
+                       #direction_ratio=FIELDS_EDGE_DIRECTION_RATIO_DEF
+                       ):
     # Blur first, otherwise sensor noise counts as edges.
     blurred = cv2.GaussianBlur(gray_img, (5, 5), 0)
 
@@ -321,18 +324,18 @@ def analyze_cell_edges(gray_img, min_strength=FIELDS_EDGE_MIN_STRENGTH_DEF, dire
     strength = (strength_x + strength_y) / 2
 
     # Decide the dominant direction without angle math.
-    if strength < min_strength:
-        direction = "none"
-    elif strength_x > direction_ratio * strength_y:
-        direction = "vertical_edges"
-    elif strength_y > direction_ratio * strength_x:
-        direction = "horizontal_edges"
-    else:
-        direction = "mixed"
+    # if strength < min_strength:
+    #     direction = "none"
+    # elif strength_x > direction_ratio * strength_y:
+    #     direction = "vertical_edges"
+    # elif strength_y > direction_ratio * strength_x:
+    #     direction = "horizontal_edges"
+    # else:
+    #     direction = "mixed"
 
     return {
         "strength_sobel": round(strength, ROUND_DECIMALS),
-        "direction": direction
+        # "direction": direction
     }
 
 def analyze_n_fields(
@@ -344,8 +347,8 @@ def analyze_n_fields(
     min_area=THRESH_AREA_CLIPPED_FIELDS_DEF,
     peak_bins=HISTOGRAM_FIELDS_BINS_DEF,
     peak_min_share=PEAK_MIN_SHARE_DEF,
-    edge_min_strength=FIELDS_EDGE_MIN_STRENGTH_DEF,
-    edge_direction_ratio=FIELDS_EDGE_DIRECTION_RATIO_DEF
+    #edge_min_strength=FIELDS_EDGE_MIN_STRENGTH_DEF,
+    #edge_direction_ratio=FIELDS_EDGE_DIRECTION_RATIO_DEF
 ):
     if num_fields_rows < 1 or num_fields_cols < 1:
         raise ValueError("Number of field rows and columns must be at least 1.")
@@ -379,7 +382,10 @@ def analyze_n_fields(
                 "dark_pixels_clipped": analyze_dark_pixels(gray_field_img, x_start, y_start, dark_thresh, min_area),
                 "bright_pixels_clipped": analyze_bright_pixels(gray_field_img, x_start, y_start, bright_thresh, min_area),
                 "histogram_peaks": find_histogram_peaks(gray_field_img, peak_bins, peak_min_share),
-                "edges": analyze_cell_edges(gray_field_img, edge_min_strength, edge_direction_ratio),
+                "edges": analyze_cell_edges(gray_field_img, 
+                                            #edge_min_strength, 
+                                            #edge_direction_ratio
+                                            ),
             })
 
     # The complete result as one dict, thresholds included so the agent can read them.
@@ -393,8 +399,8 @@ def analyze_n_fields(
             "bright_pixels_from": bright_thresh,
             "min_blob_area_px_for_center": min_area,
             "peak_min_share": peak_min_share,
-            "edge_min_strength": edge_min_strength,
-            "edge_direction_ratio": edge_direction_ratio
+            #"edge_min_strength": edge_min_strength,
+            #"edge_direction_ratio": edge_direction_ratio
         },
         "fields_analysis_data": fields
     }
