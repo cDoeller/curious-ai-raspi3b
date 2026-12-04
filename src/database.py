@@ -165,5 +165,27 @@ def get_observation(observation_id):
     return observation
 
 
+def get_previous_image_path():
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT image_path
+        FROM observations
+        WHERE image_path IS NOT NULL
+        ORDER BY observation_id DESC
+        LIMIT 1
+    """)
+
+    result = cursor.fetchone()
+
+    conn.close()
+
+    if result is None:
+        return None
+
+    return result[0]
+
 if __name__ == "__main__":
-    init_db()
+    path = get_previous_image_path()
+    print (path)

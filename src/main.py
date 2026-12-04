@@ -1,5 +1,8 @@
+from cv2 import imread
 from camera import initialize_camera, calibrate_gain, capture_n_images
-from database import save_observation, get_observation
+from database import (save_observation, 
+                      get_observation,
+                      get_previous_image_path)
 from filesystem import save_image_in_archive
 from analyzer import (analyze_single_image, 
                       analyze_n_fields, 
@@ -47,6 +50,17 @@ if __name__ == "__main__":
     image_path = save_image_in_archive(last_image)
 
     # ==============================
+    # GET PREVIOUS IMAGE
+    # ==============================
+
+    previous_image_path = get_previous_image_path()
+
+    previous_last_image = None
+
+    if previous_image_path is not None:
+        previous_last_image = imread(previous_image_path)
+
+    # ==============================
     # MAKE OBSERVATION
     # ==============================
     
@@ -62,9 +76,11 @@ if __name__ == "__main__":
     detected_objects = detect_objects(last_image, True)
     print ("\n[MAIN] [OBJ DETECT] detections: ", detected_objects)
 
-    if (previous_last_image):
+    if previous_last_image is not None:
         detected_changes = detect_changes(last_image, previous_last_image)
-        print ("\n[MAIN] [ANALYZER] changes: ", detected_changes)
+        print("\n[MAIN] [ANALYZER] detected changes: ", detected_changes)
+    else:
+        print("\n[MAIN] no previous image available.")
 
     # ==============================
     # SAVE DATA
@@ -79,7 +95,8 @@ if __name__ == "__main__":
     analysis={"overall_analysis": overall_analysis,
               "spatial_analysis": spatial_analysis,
               "motion_analysis": motion_analysis,
-              "object_detection": detected_objects},
+              "object_detection": detected_objects,
+              "detected_changes": detected_changes},
     analysis_version="V1",
     status="ok",
     error=None,
