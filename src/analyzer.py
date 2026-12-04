@@ -11,8 +11,8 @@ from config import (HISTOGRAM_OVERALL_BINS_DEF,
                     THRESH_AREA_CLIPPED_DEF,
                     FIELDS_ROWS_DEF, 
                     FIELDS_COLS_DEF, 
-                    FIELDS_EDGE_MIN_STRENGTH_DEF,
-                    FIELDS_EDGE_DIRECTION_RATIO_DEF,
+                    #FIELDS_EDGE_MIN_STRENGTH_DEF,
+                    #FIELDS_EDGE_DIRECTION_RATIO_DEF,
                     PEAK_MIN_SHARE_DEF,
                     THRESH_AREA_CLIPPED_FIELDS_DEF,
                     ROUND_DECIMALS, 
@@ -198,8 +198,8 @@ def analyze_single_image(img, histogram_bins=HISTOGRAM_OVERALL_BINS_DEF, save_in
     analysis = {
         "saturation_normalized": round(analyze_saturation(img), ROUND_DECIMALS),
         "entropy_shannon_bits": round(analyze_entropy(img), ROUND_DECIMALS),
-        f"color_histogram_{histogram_bins}_bins_probabilities": analyze_color_histogram(img, histogram_bins),
-        f"brightness_histogram_{histogram_bins}_bins_probabilities": analyze_brightness_histogram(img, histogram_bins),
+        #f"color_histogram_{histogram_bins}_bins_probabilities": analyze_color_histogram(img, histogram_bins),
+        #f"brightness_histogram_{histogram_bins}_bins_probabilities": analyze_brightness_histogram(img, histogram_bins),
         "edge_pixels_normalized": round(analyze_edge_density(img, save_interim), ROUND_DECIMALS),
         f"clipped_thresh_{THRESH_CLIPPED_DEF}_min_area_{THRESH_AREA_CLIPPED_DEF}": get_clipped_bounding_boxes(img, save_interim)
     }
