@@ -1,10 +1,14 @@
 from camera import initialize_camera, calibrate_gain, capture_n_images
 from database import save_observation, get_observation
 from filesystem import save_image_in_archive
-from analyzer import analyze_single_image, analyze_n_fields, analyze_movement
+from analyzer import (analyze_single_image, 
+                      analyze_n_fields, 
+                      analyze_movement,
+                      detect_changes)
 from objectdetection import detect_objects
 
 if __name__ == "__main__":
+
     # ==============================
     # TIMING LOOP
     # ==============================
@@ -57,6 +61,10 @@ if __name__ == "__main__":
 
     detected_objects = detect_objects(last_image, True)
     print ("\n[MAIN] [OBJ DETECT] detections: ", detected_objects)
+
+    if (previous_last_image):
+        detected_changes = detect_changes(last_image, previous_last_image)
+        print ("\n[MAIN] [ANALYZER] changes: ", detected_changes)
 
     # ==============================
     # SAVE DATA

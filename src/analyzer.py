@@ -40,6 +40,7 @@ import camera
 # Bounding-Box-Format: [x, y, w, h] 
 # koordinaten beziehen sich auf die ausgangsgröße / Resolution
 # Sobel Edge Analysis in n_fields
+# changes beinhaltet auch wechsel in der lichtsituation
 
 # ==========================================
 # HELPER FUNCTIONS
@@ -707,7 +708,9 @@ def calculate_region_vectors(img_sequence, motion_masks, motion_regions):
     return all_vectors
 
 
-def analyze_movement (frame_sequence, save_masks=False, save_regions=False):
+def analyze_movement (frame_sequence, 
+                      save_masks=False, 
+                      save_regions=False):
     # print ("[ANALYZER] creating motion masks..")
     motion_masks = create_motion_masks(frame_sequence)
 
@@ -748,19 +751,119 @@ def analyze_movement (frame_sequence, save_masks=False, save_regions=False):
 
     return motion_analysis
 
+    # ==========================================
+    # CHANGES DETECTION
+    # ==========================================
+
+def detect_changes(img, 
+                   prev_img, 
+                   blur_kernel=(5, 5),
+                   canny_low=EDGES_T_LOWER_DEF,
+                   canny_high=EDGES_T_UPPER_DEF,
+                   min_changed_pixels=150,
+                   save_interim=True,
+                   ):
+
+    if img is None or prev_img is None:
+        print("[ANALYZER] [CHANGE WARN] Missing image, no comparison possible.")
+        return None
+
+    if img.shape != prev_img.shape:
+        print("[ANALYZER] [CHANGE WARN] Images have different dimensions.")
+        return None
+
+    gray = cv2.GaussianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), blur_kernel, 0) 
+    prev_gray = cv2.GaussianBlur(cv2.cvtColor(prev_img, cv2.COLOR_BGR2GRAY), blur_kernel, 0) 
+
+    # Make the previous image exactly as bright (on average) as the current one.
+    # Without this, Canny finds different edges just because of the brightness.
+    # max(..., 1.0) avoids dividing by zero for a completely black image.
+    brightness_factor = float(gray.mean()) / max(float(prev_gray.mean()), 1.0)
+    prev_gray = cv2.convertScaleAbs(prev_gray, alpha=brightness_factor)
+
+    # Canny turns each image into a black picture with white outlines only.
+    # Outlines (structure) stay the same when light changes, brightness does not.
+    edges = cv2.Canny(gray, canny_low, canny_high)
+    prev_edges = cv2.Canny(prev_gray, canny_low, canny_high)
+
+    # Thicker copies of both edge pictures = tolerance for tiny camera shifts.
+    # An edge that moved by 1-2 px still touches its thick twin and is not a change.
+    kernel = np.ones((10,  10), np.uint8)
+    edges_thick = cv2.dilate(edges, kernel)
+    prev_edges_thick = cv2.dilate(prev_edges, kernel)
+
+    # New edge = edge in the current image that is NOT near any old edge.
+    # Removed edge = edge in the old image that is NOT near any current edge.
+    # bitwise_not flips black and white, bitwise_and keeps pixels white in both.
+    new_edges = cv2.bitwise_and(edges, cv2.bitwise_not(prev_edges_thick))
+    removed_edges = cv2.bitwise_and(prev_edges, cv2.bitwise_not(edges_thick))
+
+    # One mask with every changed edge pixel (new or removed).
+    changed_mask = cv2.bitwise_or(new_edges, removed_edges)
+
+    # Reuse your function: it thickens the mask, finds connected areas and boxes.
+    # It expects a list of masks, so we pass one and take the first result.
+    # min_area=0 because we filter by changed pixels below.
+    regions = find_motion_regions(
+        [changed_mask],
+        min_area=0,
+    )[0]
+
+    changed_regions = []
+
+    for region in regions:
+        x, y, width, height = region["bbox"]
+
+        # Count the white pixels inside the box, on the thin (not thickened) masks.
+        # Slicing: [row_start:row_end, col_start:col_end] -> y first, then x!
+        new_px = int(np.count_nonzero(new_edges[y:y + height, x:x + width]))
+        removed_px = int(np.count_nonzero(removed_edges[y:y + height, x:x + width]))
+        changed_px = new_px + removed_px
+
+        # Too few changed pixels = probably leftover noise, skip this box.
+        if changed_px < min_changed_pixels:
+            continue
+
+        changed_regions.append({
+            "bounding_box": region["bbox"],
+            "amount_changed_pixels": changed_px
+        })
+
+    # Save the changed-edge mask to look at it while tuning the thresholds.
+    if save_interim:
+        for region in changed_regions:
+        
+            x, y, width, height = region["bounding_box"]
+
+            cv2.rectangle(
+                changed_mask,
+                (x, y),
+                (x + width, y + height),
+                (255,255,255),
+                1
+            )
+
+        save_image_in_archive(changed_mask, "changes_mask")
+
+    return {
+        "changed_regions": changed_regions,
+        "changed_pixels_total": int(np.count_nonzero(changed_mask)),
+        "previous_to_current_brightness_factor": round(brightness_factor, ROUND_DECIMALS)
+    }
+    
+
 if __name__ == "__main__":
 
     test_all = False
 
     image_path = "media/2026-11-28/2026-11-28-13-37-38.jpg"
+    prev_image_path = "media/2026-11-28/2026-11-28-13-35-14.jpg"
 
     img = cv2.imread(image_path)
+    prev_img = cv2.imread(prev_image_path)
     
-    if img is None:
-        raise FileNotFoundError(image_path)
-    
-    fields_analysis = analyze_n_fields(img)
-    print (fields_analysis)
+    changes = detect_changes(img, prev_img)
+    print ("changes:", changes)
 
 
     if (test_all):
