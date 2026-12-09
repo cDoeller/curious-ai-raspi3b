@@ -3,16 +3,12 @@ import numpy as np
 import math
 
 from filesystem import save_image_in_archive
-from config import (HISTOGRAM_OVERALL_BINS_DEF, 
-                    HISTOGRAM_FIELDS_BINS_DEF,
+from config import (HISTOGRAM_FIELDS_BINS_DEF,
                     EDGES_T_LOWER_DEF,
                     EDGES_T_UPPER_DEF,
                     THRESH_CLIPPED_DEF,
-                    THRESH_AREA_CLIPPED_DEF,
                     FIELDS_ROWS_DEF, 
                     FIELDS_COLS_DEF, 
-                    #FIELDS_EDGE_MIN_STRENGTH_DEF,
-                    #FIELDS_EDGE_DIRECTION_RATIO_DEF,
                     PEAK_MIN_SHARE_DEF,
                     PEAK_MAX_AMOUNT_DEF,
                     THRESH_AREA_CLIPPED_FIELDS_DEF,

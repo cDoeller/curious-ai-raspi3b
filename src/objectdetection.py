@@ -294,12 +294,28 @@ def filter_and_nms(boxes, scores, width, height):
 
             box_index = selected[index]
 
-            detections.append({
-                "label": labels.get(class_id, f"class_{class_id}"),
-                "class_id": class_id,
-                "score": round(float(class_scores[box_index]), ROUND_DECIMALS),
-                "bounding_box": pixel_boxes[index]
-            })
+            detections.append([{"name": "object_label",
+                                "format": "string",
+                                "unit": None,
+                                "value": labels.get(class_id, f"class_{class_id}")},
+                                
+                                {"name": "confidence_score",
+                                 "format": "normalized",
+                                 "unit": None,
+                                 "value": round(float(class_scores[box_index]), ROUND_DECIMALS)},
+                                 
+                                 {"name": "object_bounding_box",
+                                  "format": "coordinates_xywh",
+                                  "unit": "pixels",
+                                  "value": pixel_boxes[index]}
+                                 ])
+
+            # detections.append({
+            #     "label": labels.get(class_id, f"class_{class_id}"),
+            #     #"class_id": class_id,
+            #     "score": round(float(class_scores[box_index]), ROUND_DECIMALS),
+            #     "bounding_box": pixel_boxes[index]
+            # })
 
     return (detections)
 
@@ -347,12 +363,15 @@ def detect_objects(img, save_detected_img=False):
     print("Detections:", len(detections))
 
     for detection in detections:
-        label = detection["label"]
+        detection_data = {
+            item["name"]: item["value"]
+            for item in detection
+        }
 
         print(
-            label,
-            round(detection["score"], 3),
-            detection["bounding_box"]
+            detection_data["object_label"],
+            detection_data["confidence_score"],
+            detection_data["object_bounding_box"]
         )
 
     if save_detected_img:
@@ -368,16 +387,17 @@ def detect_objects(img, save_detected_img=False):
 
 def draw_detections(img, detections):
     detection_img = img.copy()
-    
-    # Draw a white rectangle and a "label: score" text for each detection.
-    # The text is placed above the box, but never outside the top of the image.
+
     for detection in detections:
 
-        class_id = detection["class_id"]
-        score = detection["score"]
-        x, y, w, h = detection["bounding_box"]
+        detection_data = {
+            item["name"]: item["value"]
+            for item in detection
+        }
 
-        label = detection["label"]
+        label = detection_data["object_label"]
+        score = detection_data["confidence_score"]
+        x, y, w, h = detection_data["object_bounding_box"]
 
         cv2.rectangle(
             detection_img,

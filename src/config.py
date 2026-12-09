@@ -1,6 +1,9 @@
 import numpy as np
 from pathlib import Path
 
+#TODO
+# tidy up in comparison with other files
+
 # general
 ROUND_DECIMALS = 2 # rounding floats after decimal point
 
@@ -17,7 +20,7 @@ CAMERA_IMG_SEQU_STEP_DEF = 1 # skipped images in sequence at 30 FPS
 
 # analyzer
 # numerical analysis
-HISTOGRAM_OVERALL_BINS_DEF = 32 # amount of histogram bins in overall analysis
+#HISTOGRAM_OVERALL_BINS_DEF = 32 # amount of histogram bins in overall analysis
 EDGES_T_LOWER_DEF = 50 # overall edge detection lower end
 EDGES_T_UPPER_DEF = 150 # overall edge detection upper end
 THRESH_CLIPPED_DEF = 5 # brightness value low/high seen as clipped
