@@ -1,3 +1,21 @@
+
+# TODO 
+# clean data output and convert for agent 
+
+# TOTELL
+# tell agent rounding params and params of data, and step value!
+# tell agent coordinate system logic
+# agent has to reverse engineer the id of each cell in spatial analysis
+# movement vector: relative Bewegungsanalyse innerhalb einer Bildsequenz!
+# bbox_motion_pixel_count ist keine Objektgröße, sondern die Anzahl der als bewegt erkannten Pixel innerhalb einer Bounding Box. Das sollte in der späteren Agent-Dokumentation klar definiert sein.
+# Für die Spatial Analysis würde ich die Zuordnung der 16 Felder zu den Rasterpositionen explizit dokumentieren (beispielsweise zeilenweise von links oben nach rechts unten).
+# Objekte: Modell, Schwellenwerte
+# Achsen, Zellreihenfolge, Rundung
+# Bounding-Box-Format: [x, y, w, h] 
+# koordinaten beziehen sich auf die ausgangsgröße / Resolution
+# Sobel Edge Analysis in n_fields
+# changes beinhaltet auch wechsel in der lichtsituation
+
 from cv2 import imread
 from camera import initialize_camera, calibrate_gain, capture_n_images
 from database import (save_observation, 

@@ -186,6 +186,13 @@ def get_previous_image_path():
 
     return result[0]
 
+def get_daily_schema():
+    return 0
+def save_daily_schema():
+    return 0
+def save_agent_observation():
+    return 0
+
 if __name__ == "__main__":
     path = get_previous_image_path()
     print (path)

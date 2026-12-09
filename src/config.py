@@ -2,7 +2,7 @@ import numpy as np
 from pathlib import Path
 
 # general
-ROUND_DECIMALS = 4 # rounding floats after decimal point
+ROUND_DECIMALS = 2 # rounding floats after decimal point
 
 # camera
 CAMERA_DEVICE = "/dev/video0"
@@ -28,6 +28,7 @@ FIELDS_ROWS_DEF = 4 # rows of spatial analysis
 FIELDS_COLS_DEF = 4 # cols of spatial analysis
 THRESH_AREA_CLIPPED_FIELDS_DEF = 50 # min area that is recognized as clipped per field
 PEAK_MIN_SHARE_DEF = 0.05 # min amount of pixels of histogram peak in cell
+PEAK_MAX_AMOUNT_DEF = 2 # max amount of biggest historgam peaks returned
 FIELDS_EDGE_MIN_STRENGTH_DEF = 6.0  # Graustufen Änderung pro Pixel x Gewicht (1-100)
 FIELDS_EDGE_DIRECTION_RATIO_DEF = 1.5 # Verhältnis: detection senkrecht oder vertikal?
 # motion analysis
