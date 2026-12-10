@@ -28,7 +28,7 @@ CAMERA_GAIN_MAX = 64
 # analyzer
 # numerical analysis
 EDGES_T_LOWER_DEF = 50 # overall edge detection lower end
-EDGES_T_UPPER_DEF = 150/10 # overall edge detection upper end
+EDGES_T_UPPER_DEF = 150 # overall edge detection upper end
 THRESH_CLIPPED_DEF = 5 # brightness value low/high seen as clipped
 # n_fields
 HISTOGRAM_FIELDS_BINS_DEF = 16 # amount of histogram bins in spatial analysos

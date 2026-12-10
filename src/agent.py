@@ -15,15 +15,15 @@ def encode_daily_observations(observations):
         "saturation": "Mean image saturation.",
         "shannon_entropy": "Image information entropy.",
         "edge_density": "Normalized density of edges.",
-        "spatial_analysis": "Analysis of spatial regions.",
-        "average_rgb": "Mean red, green and blue intensity.",
+        "spatial_analysis": "Analysis of spatial regions, order in conventions.",
+        "average_rgb": "Mean red, green and blue intensity in this sequence.",
         "contrast_std_gray": "Standard deviation grayscale intensity.",
         "near_black_pixels": "Pixels below dark threshold.",
         "pixel_count": "Number of pixels.",
         "largest_blob_area": "Pixel area of largest connected region.",
-        "largest_blob_center": "Center coordinates largest connected region.",
+        "largest_blob_center": "Center coordinates largest connected region in entire image frame.",
         "near_white_pixels": "Pixels above bright threshold.",
-        "histogram_peaks": "Peaks in grayscale histogram.",
+        "histogram_peaks": "Peaks in grayscale histogram as [position, share].",
         "histogram_peak_position": "Grayscale position of histogram peak.",
         "share": "Normalized share of histogram peak.",
         "edges_strength_sobel": "Mean brightness change per pixel in gray levels. This is not a normalized value between 0 and 1.",
@@ -39,7 +39,7 @@ def encode_daily_observations(observations):
         "changed_regions": "Regions with detected changes.",
         "change_bounding_box": "Bounding box of changed region.",
         "changed_pixels": "Number of changed outline pixels, not the area of a solid region.",
-        "changed_pixels_total": "Total changed pixels.",
+        "changed_pixels_total": "Total changed pixels including skipped areas that are too small for bounding boxes.",
         "brightness_ratio_current_to_previous": "Current brightness divided by previous brightness.",
         "detected_objects": "Objects identified by ssd-mobilenet-v2.",
         "object_label": "Object class label.",
@@ -62,6 +62,9 @@ def encode_daily_observations(observations):
         # This allows identical names in different locations.
         if path not in schema_fields:
 
+            if name not in field_meanings:
+                raise ValueError(f"Missing field meaning: {path}")
+
             schema_fields[path] = {
                 "name": name,
                 "path": path,
@@ -69,7 +72,7 @@ def encode_daily_observations(observations):
                 "unit": unit,
                 "meaning": field_meanings.get(
                     name,
-                    "Meaning not yet defined."
+                    "undefined"
                 ),
                 "order": len(schema_fields)
             }
@@ -161,7 +164,9 @@ def encode_daily_observations(observations):
                 "Bounding boxes use [x, y, width, height] in full-image pixels.",
                 "Movement vectors: positive dx means right, positive dy means down.",
                 "Movement angles: 0 degrees = right, 90 = down, -90 = up, 180 or -180 = left.",
-                "None means not calculated or not possible; an empty list means calculated but nothing found."
+                "None means not calculated or not possible; an empty list means calculated but nothing found.",
+                "Normalized values in range 0-1.",
+                "unsigned_byte_array in range 0-255"
                 ]
         },
 
@@ -175,8 +180,6 @@ def create_configuration_schema():
     # Each parameter contains its name, current value, unit and meaning.
 
     return {
-        "configuration": {
-
             "groups": [
 
                 # Camera settings used when capturing observations.
@@ -250,7 +253,7 @@ def create_configuration_schema():
                             "meaning": "Lower and upper thresholds used for overall edge detection."
                         },
                         {
-                            "name": "clipped_brightness_threshold",
+                            "name": "clipped_threshold",
                             "value": config.THRESH_CLIPPED_DEF,
                             "unit": "gray_levels",
                             "meaning": "Distance from the brightness limits 0 and 255 used to identify clipped pixels."
@@ -306,7 +309,7 @@ def create_configuration_schema():
                             "name": "motion_mask_min_area",
                             "value": config.MOTION_MASK_MIN_AREA_DEF,
                             "unit": "pixels",
-                            "meaning": "Minimum motion region area recognized as movement."
+                            "meaning": "Minimum motion region area recognized as movement with cv2.contourArea."
                         },
                         {
                             "name": "motion_mask_merge_distance",
@@ -350,7 +353,6 @@ def create_configuration_schema():
                 }
             ]
         }
-    }
 
 
 if __name__ == "__main__":

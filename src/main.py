@@ -15,6 +15,7 @@
 # koordinaten beziehen sich auf die ausgangsgröße / Resolution
 # Sobel Edge Analysis in n_fields
 # changes beinhaltet auch wechsel in der lichtsituation
+# welcher zeitabstand zwischen changes detected
 
 from cv2 import imread
 from camera import initialize_camera, calibrate_gain, capture_n_images
