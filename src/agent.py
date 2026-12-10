@@ -16,7 +16,7 @@ def encode_daily_observations(observations):
         "shannon_entropy": "Image information entropy.",
         "edge_density": "Normalized density of edges.",
         "spatial_analysis": "Analysis of spatial regions, order in conventions.",
-        "average_rgb": "Mean red, green and blue intensity in this sequence.",
+        "average_rgb": "Mean red, green and blue intensity as [r,g,b].",
         "contrast_std_gray": "Standard deviation grayscale intensity.",
         "near_black_pixels": "Pixels below dark threshold.",
         "pixel_count": "Number of pixels.",
@@ -224,8 +224,7 @@ def create_configuration_schema():
                             "name": "image_sequence_step",
                             "value": config.CAMERA_IMG_SEQU_STEP_DEF,
                             "unit": "frames",
-                            "meaning": "Number of skipped camera frames between sampled images."
-                        },
+                            "meaning": "Number of camera frames skipped between sampled images; 1 means no skipped frame."                        },
                         {
                             "name": "gain_range",
                             "value": [
