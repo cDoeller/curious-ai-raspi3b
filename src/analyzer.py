@@ -226,9 +226,9 @@ def find_histogram_peaks(gray_img, bins=HISTOGRAM_FIELDS_BINS_DEF,
                            "value": position},
                            
                            {"name": "share",
-                            "format": "normalized",
-                            "unit": None,
-                            "value": round(float(hist[i]), ROUND_DECIMALS)}])
+                           "format": "normalized",
+                           "unit": None,
+                           "value": round(float(hist[i]), ROUND_DECIMALS)}])
 
     # Sortieren. peaks.sort(key=lambda p: p["share"], reverse=True) heißt:
     # Sortiere die Liste nach dem Wert share jeder Spitze, die größte 
@@ -315,17 +315,17 @@ def analyze_n_fields(
                                  "value": get_contrast(gray_field_img)},
                                  
                                  {"name": "lower_clipping",
-                                 "format": "collection",
+                                 "format": "record",
                                  "unit": None,
                                  "value": analyze_dark_pixels(gray_field_img, x_start, y_start, dark_thresh, min_area)},
                                  
                                  {"name": "upper_clipping",
-                                 "format": "collection",
+                                 "format": "record",
                                  "unit": None,
                                  "value": analyze_bright_pixels(gray_field_img, x_start, y_start, bright_thresh, min_area)},
                                  
                                  {"name": "histogram_peaks",
-                                 "format": "collection",
+                                 "format": "list",
                                  "unit": None,
                                  "value": find_histogram_peaks(gray_field_img, peak_bins, peak_min_share)},
 
@@ -488,7 +488,9 @@ def find_motion_regions(
 # returns an array for each image comparison (mask) and all its bounding boxes
 # NOT an object tracking, as the same object probably shows up in both arrays
 # as it is likely still in the second comparison
-def calculate_region_vectors(img_sequence, motion_masks, motion_regions):
+def calculate_region_vectors(img_sequence, 
+                             motion_masks, 
+                             motion_regions):
 
     all_vectors = []
 
@@ -744,7 +746,12 @@ def detect_changes(img,
     if save_interim:
         for region in changed_regions:
         
-            x, y, width, height = region["change_bounding_box"]
+            region_data = {
+                item["name"]: item["value"]
+                for item in region
+            }
+
+            x, y, width, height = region_data["change_bounding_box"]
 
             cv2.rectangle(
                 changed_mask,
@@ -757,7 +764,7 @@ def detect_changes(img,
         save_image_in_archive(changed_mask, "changes_mask")
 
     return [{"name": "changed_regions",
-             "format": "collection",
+             "format": "record",
              "unit": None,
              "value": changed_regions},
              

@@ -310,13 +310,6 @@ def filter_and_nms(boxes, scores, width, height):
                                   "value": pixel_boxes[index]}
                                  ])
 
-            # detections.append({
-            #     "label": labels.get(class_id, f"class_{class_id}"),
-            #     #"class_id": class_id,
-            #     "score": round(float(class_scores[box_index]), ROUND_DECIMALS),
-            #     "bounding_box": pixel_boxes[index]
-            # })
-
     return (detections)
 
 
