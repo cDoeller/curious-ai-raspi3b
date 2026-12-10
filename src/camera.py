@@ -10,7 +10,9 @@ from config import (CAMERA_DEVICE,
                     CAMREA_FIXED_EXPOSURE_DEF, 
                     CAMERA_WB_TEMP_DEF, 
                     CAMERA_IMG_SEQU_AMT_DEF, 
-                    CAMERA_IMG_SEQU_STEP_DEF, 
+                    CAMERA_IMG_SEQU_STEP_DEF,
+                    CAMERA_GAIN_MIN,
+                    CAMERA_GAIN_MAX,
                     ROUND_DECIMALS)
 
 # TODO Calibration not working properly when sunlight strong. 
@@ -55,8 +57,13 @@ def measure(camera, n_discard=10, n_avg=3):
     return float(np.mean(means)), float(np.mean(clipped))
 
 
-def calibrate_gain(camera, target_mean=CAMERA_TARGET_BRIGHTNESS_DEF, exposure=CAMREA_FIXED_EXPOSURE_DEF, wb_temp=CAMERA_WB_TEMP_DEF,
-                   gain_min=0, gain_max=64, max_clipped=0.02):
+def calibrate_gain(camera, 
+                   target_mean=CAMERA_TARGET_BRIGHTNESS_DEF, 
+                   exposure=CAMREA_FIXED_EXPOSURE_DEF, 
+                   wb_temp=CAMERA_WB_TEMP_DEF,
+                   gain_min=CAMERA_GAIN_MIN, 
+                   gain_max=CAMERA_GAIN_MAX, 
+                   max_clipped=0.02):
     """
     Locks in exposure and white balance, then uses a binary search to find the gain
     whose mean brightness is closest to the target.
@@ -108,16 +115,62 @@ def calibrate_gain(camera, target_mean=CAMERA_TARGET_BRIGHTNESS_DEF, exposure=CA
     print (f"[CAMERA] setting gain: {best}")
     v4l2_set(gain=best)
 
-    return {"gain": best, 
-            "mean_brightness_gray": round(mean, ROUND_DECIMALS), 
-            "target_brightness_gray": target_mean, 
-            "clipped": round (clipped, ROUND_DECIMALS),
-            "exposure_ms": exposure/10, 
-            "wb_temp_K": wb_temp,
-            "resolution_w": CAMERA_RES_W,
-            "resolution_h": CAMERA_RES_H,
-            "fps": CAMERA_FPS,
-            }
+    return [{"name": "gain",
+             "format": "number",
+             "unit": None,
+             "value": best},
+             
+             {"name": "mean_brightness_gray",
+              "format": "number",
+              "unit": "gray_levels",
+              "value": round(mean, ROUND_DECIMALS)},
+
+             {"name": "clipped",
+              "format": "normalized",
+              "unit": None,
+              "value": round (clipped, ROUND_DECIMALS)},
+
+            #  {"name": "target_brightness_gray",
+            #   "format": "number",
+            #   "unit": None,
+            #   "value": target_mean},
+
+            #  {"name": "exposure_time",
+            #   "format": "number",
+            #   "unit": "milliseconds",
+            #   "value": exposure/10},
+
+            #  {"name": "white_balance",
+            #   "format": "number",
+            #   "unit": "kelvin",
+            #   "value": wb_temp}, 
+
+            #  {"name": "resolution_w",
+            #   "format": "number",
+            #   "unit": "pixels",
+            #   "value": CAMERA_RES_W}, 
+
+            #  {"name": "resolution_h",
+            #   "format": "number",
+            #   "unit": "pixels",
+            #   "value": CAMERA_RES_H}, 
+
+            #  {"name": "fps",
+            #   "format": "number",
+            #   "unit": "frames_per_second",
+            #   "value": CAMERA_FPS}, 
+              ]
+
+    # return {"gain": best, 
+    #         "mean_brightness_gray": round(mean, ROUND_DECIMALS), 
+    #         "target_brightness_gray": target_mean, 
+    #         "clipped": round (clipped, ROUND_DECIMALS),
+    #         "exposure_ms": exposure/10, 
+    #         "wb_temp_K": wb_temp,
+    #         "resolution_w": CAMERA_RES_W,
+    #         "resolution_h": CAMERA_RES_H,
+    #         "fps": CAMERA_FPS,
+    #         }
 
 def skip_frames (camera, skip_amount=10):
     for _ in range (skip_amount):

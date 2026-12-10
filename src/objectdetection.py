@@ -305,7 +305,7 @@ def filter_and_nms(boxes, scores, width, height):
                                  "value": round(float(class_scores[box_index]), ROUND_DECIMALS)},
                                  
                                  {"name": "object_bounding_box",
-                                  "format": "coordinates_xywh",
+                                  "format": "box_xywh",
                                   "unit": "pixels",
                                   "value": pixel_boxes[index]}
                                  ])

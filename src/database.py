@@ -44,14 +44,8 @@ def init_db():
                 image_path TEXT,
 
                 camera_settings TEXT,
-                analysis TEXT,
+                analysis TEXT
 
-                analysis_version TEXT,
-
-                status TEXT NOT NULL DEFAULT 'ok'
-                    CHECK (status IN ('ok', 'failed', 'missed')),
-
-                error TEXT
             )
         """)
 
@@ -68,28 +62,21 @@ def init_db():
 
     print(f"Database initialized: {DB_PATH}")
 
+init_db()
 
 def save_observation(
-    image_path,
-    camera_settings,
+    image_path=None,
+    timestamp=None,
+    camera_settings=None,
     analysis=None,
-    analysis_version=None,
-    status="ok",
-    error=None,
-    timestamp=None
 ):
     """Save one observation and return its ID."""
-
-    if status not in ("ok", "failed", "missed"):
-        raise ValueError(f"Invalid status: {status}")
-
-    # Generate a local timestamp if none was provided.
-    if timestamp is None:
-        timestamp = get_now_timestamp()
 
     # Convert Python dictionaries into JSON strings for SQLite.
     camera_json = json.dumps(camera_settings) if camera_settings is not None else None
     analysis_json = json.dumps(analysis) if analysis is not None else None
+    image_path_json = json.dumps(image_path) if image_path is not None else None
+    timestamp_json = json.dumps(timestamp) if timestamp is not None else None
 
     conn = get_connection()
 
@@ -99,20 +86,14 @@ def save_observation(
                 timestamp,
                 image_path,
                 camera_settings,
-                analysis,
-                analysis_version,
-                status,
-                error
+                analysis
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?)
         """, (
-            timestamp,
-            image_path,
+            timestamp_json,
+            image_path_json,
             camera_json,
-            analysis_json,
-            analysis_version,
-            status,
-            error
+            analysis_json
         ))
 
         conn.commit()
@@ -126,7 +107,7 @@ def save_observation(
     # Retrieve the complete saved observation.
     observation = get_observation(observation_id)
     
-    print ("\nsaved observation: ", observation)
+    # print ("\nsaved observation: ", observation)
 
     return observation
 
@@ -151,40 +132,51 @@ def get_observation(observation_id):
 
     observation = dict(row)
 
-    # Convert stored JSON strings back into Python dictionaries.
-    if observation["camera_settings"] is not None:
-        observation["camera_settings"] = json.loads(
-            observation["camera_settings"]
-        )
-
-    if observation["analysis"] is not None:
-        observation["analysis"] = json.loads(
-            observation["analysis"]
-        )
+    # Convert all JSON strings back into Python objects.
+    for key in (
+        "timestamp",
+        "image_path",
+        "camera_settings",
+        "analysis"
+    ):
+        if observation[key] is not None:
+            observation[key] = json.loads(observation[key])
 
     return observation
 
 
 def get_previous_image_path():
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
+    conn = get_connection()
 
-    cursor.execute("""
-        SELECT image_path
-        FROM observations
-        WHERE image_path IS NOT NULL
-        ORDER BY observation_id DESC
-        LIMIT 1
-    """)
+    try:
+        row = conn.execute("""
+            SELECT image_path
+            FROM observations
+            WHERE image_path IS NOT NULL
+            ORDER BY observation_id DESC
+            LIMIT 1
+        """).fetchone()
 
-    result = cursor.fetchone()
+    finally:
+        conn.close()
 
-    conn.close()
-
-    if result is None:
+    if row is None:
         return None
 
-    return result[0]
+    return json.loads(row["image_path"])
+
+
+def get_node_value(nodes, name):
+    """Retrieve the value of a named node."""
+
+    return next(
+        (node["value"] for node in nodes if node["name"] == name),
+        None
+    )
+
+# timestamp = observation["timestamp"]["value"]
+# image_path = observation["image_path"]["value"]
+
 
 def get_daily_schema():
     return 0
@@ -194,5 +186,4 @@ def save_agent_observation():
     return 0
 
 if __name__ == "__main__":
-    path = get_previous_image_path()
-    print (path)
+    init_db()

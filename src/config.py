@@ -4,6 +4,11 @@ from pathlib import Path
 #TODO
 # tidy up in comparison with other files
 
+# Die Konstanten der Config pro Observation mitspeichern, 
+# wenn du das noch nicht tust. Das ist der Schutz, 
+# falls du mitten am Tag eine Schwelle änderst. 
+# Der Encoder vergleicht aktuell nur die Kameraeinstellungen.
+
 # general
 ROUND_DECIMALS = 2 # rounding floats after decimal point
 
@@ -17,6 +22,8 @@ CAMREA_FIXED_EXPOSURE_DEF = 150 #  exposure time in ms
 CAMERA_WB_TEMP_DEF = 4500 # white balance in kelvin
 CAMERA_IMG_SEQU_AMT_DEF = 3 # amount of images in sequence
 CAMERA_IMG_SEQU_STEP_DEF = 1 # skipped images in sequence at 30 FPS
+CAMERA_GAIN_MIN = 0
+CAMERA_GAIN_MAX = 64
 
 # analyzer
 # numerical analysis

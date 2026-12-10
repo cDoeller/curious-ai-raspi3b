@@ -21,11 +21,6 @@ from config import (HISTOGRAM_FIELDS_BINS_DEF,
 # for testing
 import camera
 
-        # [{"name": "",
-        #   "format": "",
-        #   "unit": "",
-        #   "value": ""},
-
 
 # ++++++++++++++++++++++++++++++++++++++++++
 # ==========================================
@@ -103,7 +98,7 @@ def analyze_single_image(img, save_interim=True):
          "value": round(analyze_saturation(img), ROUND_DECIMALS)}, 
 
         {"name": "shannon_entropy",
-         "format": "raw",
+         "format": "number",
          "unit": "bits",
          "value": round(analyze_entropy(img), ROUND_DECIMALS)},
 
@@ -178,7 +173,7 @@ def describe_pixel_mask(mask, x_offset, y_offset, min_area):
                                 "value": biggest_area},
     
                                 {"name": "largest_blob_center",
-                                "format": "coordinates",
+                                "format": "point_xy",
                                 "unit": "pixels",
                                 "value": center},]
 
@@ -300,7 +295,7 @@ def analyze_n_fields(
             gray_field_img = cv2.cvtColor(field_img, cv2.COLOR_BGR2GRAY)
 
             fields_data.append([{"name": "mean_brightness_gray",
-                                 "format": "raw",
+                                 "format": "number",
                                  "unit": "gray_levels",
                                  "value": get_mean_brightness(gray_field_img)},
                                  
@@ -310,16 +305,16 @@ def analyze_n_fields(
                                  "value": get_average_rgb(field_img)},
                                  
                                  {"name": "contrast_std_gray",
-                                 "format": "raw",
+                                 "format": "number",
                                  "unit": "gray_levels",
                                  "value": get_contrast(gray_field_img)},
                                  
-                                 {"name": "lower_clipping",
+                                 {"name": "near_black_pixels",
                                  "format": "record",
                                  "unit": None,
                                  "value": analyze_dark_pixels(gray_field_img, x_start, y_start, dark_thresh, min_area)},
                                  
-                                 {"name": "upper_clipping",
+                                 {"name": "near_white_pixels",
                                  "format": "record",
                                  "unit": None,
                                  "value": analyze_bright_pixels(gray_field_img, x_start, y_start, bright_thresh, min_area)},
@@ -330,26 +325,28 @@ def analyze_n_fields(
                                  "value": find_histogram_peaks(gray_field_img, peak_bins, peak_min_share)},
 
                                  {"name": "edges_strength_sobel",
-                                 "format": "raw",
+                                 "format": "number",
                                  "unit": "gray_levels_per_pixel",
                                  "value": analyze_cell_edges(gray_field_img)}
                                  ])
 
-    n_fields_analysis = {
-        "grid": [num_fields_rows, num_fields_cols],
-        "cell_order": "row by row, from top-left to bottom-right",
-        "cell_size_px": [width // num_fields_cols, height // num_fields_rows],
-        "thresholds": {
-            "histogram_peak_bins": peak_bins,
-            "lower_below": dark_thresh,
-            "upper_from": bright_thresh,
-            "min_blob_area": min_area,
-            "histogram_peak_min_share": peak_min_share,
-        },
-        "fields_analysis_data": fields_data
-    }
+    return fields_data
 
-    return n_fields_analysis
+    # n_fields_analysis = {
+    #     "grid": [num_fields_rows, num_fields_cols],
+    #     "cell_order": "row by row, from top-left to bottom-right",
+    #     "cell_size_px": [width // num_fields_cols, height // num_fields_rows],
+    #     "thresholds": {
+    #         "histogram_peak_bins": peak_bins,
+    #         "lower_below": dark_thresh,
+    #         "upper_from": bright_thresh,
+    #         "min_blob_area": min_area,
+    #         "histogram_peak_min_share": peak_min_share,
+    #     },
+    #     "fields_analysis_data": fields_data
+    # }
+
+    # return n_fields_analysis
 
 
 # ++++++++++++++++++++++++++++++++++++++++++
@@ -500,9 +497,8 @@ def calculate_region_vectors(img_sequence,
         img_a = img_sequence[i]
         img_b = img_sequence[i + 1]
 
-        # Skip failed camera captures and do not mess up index
+        # Skip failed camera captures.
         if img_a is None or img_b is None:
-            all_vectors.append([])
             continue
 
         # grayscale images, slight blur against noise
@@ -511,8 +507,6 @@ def calculate_region_vectors(img_sequence,
 
         # get the mask that belongs to this image pair
         mask = motion_masks[i]  
-
-        pair_vectors = []
 
         # loop through all regions in array of detected regions for this mask
         for region in regions:
@@ -576,39 +570,43 @@ def calculate_region_vectors(img_sequence,
             magnitude = math.sqrt(dx * dx + dy * dy)
             angle = math.degrees(math.atan2(dy, dx))
 
-            pair_vectors.append([{"name": "motion_bounding_box",
-                                  "format": "coordinates_xywh",
-                                  "unit": "pixels",
-                                  "value": region["bbox"]},
+            
+            all_vectors.append([
+                {"name": "image_pair",
+                 "format": "index_pair",
+                 "unit": None,
+                 "value": [i, i + 1]},
 
-                                  {"name": "motion_pixels",
-                                  "format": "count",
-                                  "unit": "pixels",
-                                  "value": motion_pixel_count},
+                {"name": "motion_bounding_box",
+                "format": "box_xywh",
+                "unit": "pixels",
+                "value": region["bbox"]},
 
-                                  {"name": "motion_vector_dx",
-                                  "format": "raw",
-                                  "unit": "pixels",
-                                  "value": round(dx, ROUND_DECIMALS)},
+                {"name": "motion_pixels",
+                "format": "count",
+                "unit": "pixels",
+                "value": motion_pixel_count},
 
-                                  {"name": "motion_vector_dy",
-                                  "format": "raw",
-                                  "unit": "pixels",
-                                  "value": round(dy, ROUND_DECIMALS)},
+                {"name": "motion_vector_dx",
+                "format": "number",
+                "unit": "pixels_per_frame_pair",
+                "value": round(dx, ROUND_DECIMALS)},
 
-                                  {"name": "motion_vector_magnitude",
-                                  "format": "raw",
-                                  "unit": "pixels",
-                                  "value": round(magnitude, ROUND_DECIMALS)},
+                {"name": "motion_vector_dy",
+                "format": "number",
+                "unit": "pixels_per_frame_pair",
+                "value": round(dy, ROUND_DECIMALS)},
 
-                                  {"name": "motion_vector_angle",
-                                  "format": "raw",
-                                  "unit": "degrees",
-                                  "value": round(angle, ROUND_DECIMALS)}
-                                  ])
+                {"name": "motion_vector_magnitude",
+                "format": "number",
+                "unit": "pixels_per_frame_pair",
+                "value": round(magnitude, ROUND_DECIMALS)},
 
-        all_vectors.append(pair_vectors)
-        # print(f"[ANALYZER] Image pair {i}: {len(pair_vectors)} vectors calculated.")
+                {"name": "motion_vector_angle",
+                "format": "number",
+                "unit": "degrees",
+                "value": round(angle, ROUND_DECIMALS)}
+            ])
 
     return all_vectors
 
@@ -733,7 +731,7 @@ def detect_changes(img,
             continue
 
         changed_regions.append([{"name": "change_bounding_box",
-                                 "format": "coordinates_xywh",
+                                 "format": "box_xywh",
                                  "unit": "pixels",
                                  "value":region["bbox"]},
                                  
@@ -764,7 +762,7 @@ def detect_changes(img,
         save_image_in_archive(changed_mask, "changes_mask")
 
     return [{"name": "changed_regions",
-             "format": "record",
+             "format": "list",
              "unit": None,
              "value": changed_regions},
              
@@ -773,8 +771,8 @@ def detect_changes(img,
              "unit": "pixels",
              "value":  int(np.count_nonzero(changed_mask))},
                 
-             {"name": "brightness_equalizing_factor",
-              "format": "scalar",
+             {"name": "brightness_ratio_current_to_previous",
+              "format": "number",
               "unit": None,
               "value": round(brightness_factor, ROUND_DECIMALS)}]
 

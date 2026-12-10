@@ -21,7 +21,8 @@ from camera import initialize_camera, calibrate_gain, capture_n_images
 from database import (save_observation, 
                       get_observation,
                       get_previous_image_path)
-from filesystem import save_image_in_archive
+from filesystem import (save_image_in_archive,
+                        get_now_timestamp)
 from analyzer import (analyze_single_image, 
                       analyze_n_fields, 
                       analyze_movement,
@@ -53,8 +54,8 @@ if __name__ == "__main__":
     last_image = frame_sequence[-1]
 
     # add step to camera data
-    camera_settings["frame_step"] = step
-    camera_settings["frame_sequence_length"] = len(frame_sequence)
+    # camera_settings.append({"name": "frame_step", "format": "number", "unit": None, "value": step})
+    # camera_settings.append({"name": "frame_sequence_length", "format": "number", "unit": None, "value": len(frame_sequence)})
 
     print ("[CAMERA] done.")
     camera_device.release()
@@ -71,11 +72,12 @@ if __name__ == "__main__":
     # GET PREVIOUS IMAGE
     # ==============================
 
-    previous_image_path = get_previous_image_path()
+    previous_image_node = get_previous_image_path()
 
     previous_last_image = None
 
-    if previous_image_path is not None:
+    if previous_image_node is not None:
+        previous_image_path = previous_image_node["value"]
         previous_last_image = imread(previous_image_path)
 
     # ==============================
@@ -94,6 +96,7 @@ if __name__ == "__main__":
     detected_objects = detect_objects(last_image, True)
     print ("\n[MAIN] [OBJ DETECT] detections: ", detected_objects)
 
+    detected_changes = []
     if previous_last_image is not None:
         detected_changes = detect_changes(last_image, previous_last_image)
         print("\n[MAIN] [ANALYZER] detected changes: ", detected_changes)
@@ -108,17 +111,53 @@ if __name__ == "__main__":
     print ("\n[MAIN] [DATABASE] saving observation in DB..")
 
     last_observation = save_observation(
-    image_path=image_path,
-    camera_settings=camera_settings,
-    analysis={"overall_analysis": overall_analysis,
-              "spatial_analysis": spatial_analysis,
-              "motion_analysis": motion_analysis,
-              "object_detection": detected_objects,
-              "detected_changes": detected_changes},
-    analysis_version="V1",
-    status="ok",
-    error=None,
-    timestamp=None)
+    image_path={"name": "image_path",
+                "format": "absolute_path",
+                "unit": None,
+                "value": image_path},
+    camera_settings={"name": "camera_settings",
+                     "format": "list",
+                     "unit": None,
+                     "value": camera_settings},
+    analysis=[{"name": "overall_analysis",
+               "format": "record",
+               "unit": None,
+               "value": overall_analysis},
+
+               {"name": "spatial_analysis",
+                "format": "list",
+                "unit": None,
+                "value": spatial_analysis},
+
+                {"name": "motion_analysis",
+                 "format": "list",
+                 "unit": None,
+                 "value": motion_analysis},
+
+                {"name": "detected_changes",
+                 "format": "record",
+                 "unit": None,
+                 "value": detected_changes},
+
+                {"name": "detected_objects",
+                 "format": "list",
+                 "unit": None,
+                 "value": detected_objects},
+               ],
+    timestamp={"name": "timestamp",
+               "format": "Y-m-d-H-M-S",
+               "unit": None,
+               "value": get_now_timestamp()}
+    )
+
+    # analysis={"overall_analysis": overall_analysis,
+    #           "spatial_analysis": spatial_analysis,
+    #           "motion_analysis": motion_analysis,
+    #           "object_detection": detected_objects,
+    #           "detected_changes": detected_changes},
+    # analysis_version="V1",
+    # status="ok",
+    # error=None,
 
     # #retrieve observation from db
     # print ("\n[DATABASE] retrieving observation from DB..")
