@@ -4,11 +4,6 @@ from pathlib import Path
 #TODO
 # tidy up in comparison with other files
 
-# Die Konstanten der Config pro Observation mitspeichern, 
-# wenn du das noch nicht tust. Das ist der Schutz, 
-# falls du mitten am Tag eine Schwelle änderst. 
-# Der Encoder vergleicht aktuell nur die Kameraeinstellungen.
-
 # general
 ROUND_DECIMALS = 2 # rounding floats after decimal point
 

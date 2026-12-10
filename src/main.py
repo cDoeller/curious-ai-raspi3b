@@ -1,21 +1,11 @@
 
 # TODO 
-# clean data output and convert for agent 
+# make timer algorithm
+# set up API communication
+# test run for one week
 
 # TOTELL
-# tell agent rounding params and params of data, and step value!
-# tell agent coordinate system logic
-# agent has to reverse engineer the id of each cell in spatial analysis
-# movement vector: relative Bewegungsanalyse innerhalb einer Bildsequenz!
-# bbox_motion_pixel_count ist keine Objektgröße, sondern die Anzahl der als bewegt erkannten Pixel innerhalb einer Bounding Box. Das sollte in der späteren Agent-Dokumentation klar definiert sein.
-# Für die Spatial Analysis würde ich die Zuordnung der 16 Felder zu den Rasterpositionen explizit dokumentieren (beispielsweise zeilenweise von links oben nach rechts unten).
-# Objekte: Modell, Schwellenwerte
-# Achsen, Zellreihenfolge, Rundung
-# Bounding-Box-Format: [x, y, w, h] 
-# koordinaten beziehen sich auf die ausgangsgröße / Resolution
-# Sobel Edge Analysis in n_fields
-# changes beinhaltet auch wechsel in der lichtsituation
-# welcher zeitabstand zwischen changes detected
+# constant: time between observations
 
 from cv2 import imread
 from camera import initialize_camera, calibrate_gain, capture_n_images
@@ -53,10 +43,6 @@ if __name__ == "__main__":
     frame_sequence, step = capture_n_images (camera_device)
     
     last_image = frame_sequence[-1]
-
-    # add step to camera data
-    # camera_settings.append({"name": "frame_step", "format": "number", "unit": None, "value": step})
-    # camera_settings.append({"name": "frame_sequence_length", "format": "number", "unit": None, "value": len(frame_sequence)})
 
     print ("[CAMERA] done.")
     camera_device.release()
@@ -153,15 +139,6 @@ if __name__ == "__main__":
     )
 
     print (last_observation)
-
-    # analysis={"overall_analysis": overall_analysis,
-    #           "spatial_analysis": spatial_analysis,
-    #           "motion_analysis": motion_analysis,
-    #           "object_detection": detected_objects,
-    #           "detected_changes": detected_changes},
-    # analysis_version="V1",
-    # status="ok",
-    # error=None,
 
     # #retrieve observation from db
     # print ("\n[DATABASE] retrieving observation from DB..")
