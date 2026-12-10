@@ -128,49 +128,8 @@ def calibrate_gain(camera,
              {"name": "clipped",
               "format": "normalized",
               "unit": None,
-              "value": round (clipped, ROUND_DECIMALS)},
-
-            #  {"name": "target_brightness_gray",
-            #   "format": "number",
-            #   "unit": None,
-            #   "value": target_mean},
-
-            #  {"name": "exposure_time",
-            #   "format": "number",
-            #   "unit": "milliseconds",
-            #   "value": exposure/10},
-
-            #  {"name": "white_balance",
-            #   "format": "number",
-            #   "unit": "kelvin",
-            #   "value": wb_temp}, 
-
-            #  {"name": "resolution_w",
-            #   "format": "number",
-            #   "unit": "pixels",
-            #   "value": CAMERA_RES_W}, 
-
-            #  {"name": "resolution_h",
-            #   "format": "number",
-            #   "unit": "pixels",
-            #   "value": CAMERA_RES_H}, 
-
-            #  {"name": "fps",
-            #   "format": "number",
-            #   "unit": "frames_per_second",
-            #   "value": CAMERA_FPS}, 
+              "value": round (clipped, 4)},
               ]
-
-    # return {"gain": best, 
-    #         "mean_brightness_gray": round(mean, ROUND_DECIMALS), 
-    #         "target_brightness_gray": target_mean, 
-    #         "clipped": round (clipped, ROUND_DECIMALS),
-    #         "exposure_ms": exposure/10, 
-    #         "wb_temp_K": wb_temp,
-    #         "resolution_w": CAMERA_RES_W,
-    #         "resolution_h": CAMERA_RES_H,
-    #         "fps": CAMERA_FPS,
-    #         }
 
 def skip_frames (camera, skip_amount=10):
     for _ in range (skip_amount):

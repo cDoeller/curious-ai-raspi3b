@@ -332,22 +332,6 @@ def analyze_n_fields(
 
     return fields_data
 
-    # n_fields_analysis = {
-    #     "grid": [num_fields_rows, num_fields_cols],
-    #     "cell_order": "row by row, from top-left to bottom-right",
-    #     "cell_size_px": [width // num_fields_cols, height // num_fields_rows],
-    #     "thresholds": {
-    #         "histogram_peak_bins": peak_bins,
-    #         "lower_below": dark_thresh,
-    #         "upper_from": bright_thresh,
-    #         "min_blob_area": min_area,
-    #         "histogram_peak_min_share": peak_min_share,
-    #     },
-    #     "fields_analysis_data": fields_data
-    # }
-
-    # return n_fields_analysis
-
 
 # ++++++++++++++++++++++++++++++++++++++++++
 # ==========================================

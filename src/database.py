@@ -45,7 +45,6 @@ def init_db():
 
                 camera_settings TEXT,
                 analysis TEXT
-
             )
         """)
 
@@ -62,7 +61,6 @@ def init_db():
 
     print(f"Database initialized: {DB_PATH}")
 
-init_db()
 
 def save_observation(
     image_path=None,
@@ -102,6 +100,7 @@ def save_observation(
         observation_id = cursor.lastrowid
 
     finally:
+        print (f"\n[DATABASE] observation {observation_id} saved in DB.")
         conn.close()
 
     # Retrieve the complete saved observation.
@@ -178,12 +177,46 @@ def get_node_value(nodes, name):
 # image_path = observation["image_path"]["value"]
 
 
-def get_daily_schema():
-    return 0
-def save_daily_schema():
-    return 0
-def save_agent_observation():
-    return 0
+
+def get_daily_observations():
+    """Retrieve all observations from the current day."""
+
+    today = get_now_timestamp()[:10]
+
+    conn = get_connection()
+
+    try:
+        rows = conn.execute("""
+            SELECT *
+            FROM observations
+            WHERE json_extract(timestamp, '$.value') LIKE ?
+            ORDER BY observation_id ASC
+        """, (f"{today}%",)).fetchall()
+
+    finally:
+        conn.close()
+
+    observations = []
+
+    for row in rows:
+
+        observation = dict(row)
+
+        # Convert all JSON strings back into Python objects.
+        for key in (
+            "timestamp",
+            "image_path",
+            "camera_settings",
+            "analysis"
+        ):
+            if observation[key] is not None:
+                observation[key] = json.loads(observation[key])
+
+        observations.append(observation)
+
+    return observations
+
+
 
 if __name__ == "__main__":
     init_db()

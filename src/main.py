@@ -102,6 +102,7 @@ if __name__ == "__main__":
         print("\n[MAIN] [ANALYZER] detected changes: ", detected_changes)
     else:
         print("\n[MAIN] no previous image available.")
+        detected_changes = None
 
     # ==============================
     # SAVE DATA
@@ -116,7 +117,7 @@ if __name__ == "__main__":
                 "unit": None,
                 "value": image_path},
     camera_settings={"name": "camera_settings",
-                     "format": "list",
+                     "format": "record",
                      "unit": None,
                      "value": camera_settings},
     analysis=[{"name": "overall_analysis",
@@ -149,6 +150,8 @@ if __name__ == "__main__":
                "unit": None,
                "value": get_now_timestamp()}
     )
+
+    print (last_observation)
 
     # analysis={"overall_analysis": overall_analysis,
     #           "spatial_analysis": spatial_analysis,
